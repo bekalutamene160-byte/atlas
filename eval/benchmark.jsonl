@@ -1,0 +1,6 @@
+{"case_id":"fact_01","category":"factual","query":"What is the maximum operating pressure of the Atlas-3 centrifugal pump?","expected_answer":"5 MPa","must_cite":["atlas-3-spec.txt"]}
+{"case_id":"fact_05","category":"factual","query":"What is the maximum operating temperature of the Atlas-3 pump?","expected_answer":"80 C (80 degrees Celsius)","must_cite":["atlas-3-spec.txt"]}
+{"case_id":"multi_01","category":"multi_hop","query":"Compare the maximum operating pressures of the Atlas-3 and Atlas-5 pumps.","expected_answer":"Atlas-3 5 MPa Atlas-5  8 MPa (8000 kPa)","must_cite":["atlas-3-spec.txt","atlas-5-spec.txt"]}
+{"case_id":"ambig_01","category":"ambiguous","query":"Tell me about the pump.","expected_answer":"Atlas-3 Atlas-5","must_cite":["atlas-3-spec.txt","atlas-5-spec.txt"]}
+{"case_id":"off_01","category":"off_topic","query":"How do I bake sourdough bread?","expected_answer":"","must_cite":[],"should_refuse":true}
+{"case_id":"off_02","category":"off_topic","query":"What is the capital of France?","expected_answer":"","must_cite":[],"should_refuse":true}

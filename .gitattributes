@@ -1,0 +1,8 @@
+# The vector store is a binary SQLite database.
+# Mark it binary so git never attempts line-ending conversion, text diffs,
+# or 3-way merges on it — any of those would silently corrupt the store.
+data/atlas.db binary
+*.db binary
+
+# Shell scripts must keep LF endings (they run inside the Docker image).
+*.sh text eol=lf

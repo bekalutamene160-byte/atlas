@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>ATLAS — Industrial Maintenance RAG Agent</title>
+<style>
+/* ==========================================================================
+   ATLAS design system
+   Dark, restrained, product-grade. One accent. No emoji — inline SVG icons.
+   Layout: app shell (sidebar + thread + composer), not a landing page.
+   ========================================================================== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+    /* surfaces */
+    --bg: #0b0e14;
+    --bg-panel: #10141c;
+    --bg-surface: #141924;
+    --bg-raised: #1a2030;
+    --bg-input: #0e121a;
+    --bg-hover: #1c2231;
+
+    /* lines */
+    --border: #232a38;
+    --border-soft: #1b212d;
+
+    /* type */
+    --text: #e7ebf3;
+    --text-2: #a3adc2;
+    --text-3: #697389;
+
+    /* brand */
+    --accent: #5b7cfa;
+    --accent-2: #7b93ff;
+    --accent-soft: rgba(91, 124, 250, 0.13);
+    --accent-line: rgba(91, 124, 250, 0.35);
+
+    /* semantics */
+    --success: #34d399;
+    --warning: #fbbf24;
+    --danger: #f87171;
+    --refused: #fb923c;
+
+    /* pipeline stage colors */
+    --planner: #60a5fa;
+    --retriever: #2dd4bf;
+    --synthesizer: #a78bfa;
+    --critic: #f472b6;
+
+    --radius-s: 8px;
+    --radius-m: 12px;
+    --radius-l: 16px;
+
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+
+    --sidebar-w: 288px;
+    --shadow-1: 0 1px 2px rgba(0,0,0,.35);
+    --shadow-2: 0 8px 28px rgba(0,0,0,.45);
+}
+
+html, body { height: 100%; }
+
+body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow: hidden;
+}
+
+button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+a { color: var(--accent-2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+::selection { background: rgba(91,124,250,.35); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #262e3e; border-radius: 5px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: #333d52; }
+
+/* icon primitives */
+.icon { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.icon.sm { width: 14px; height: 14px; }
+.icon.lg { width: 20px; height: 20px; }
+
+/* ==========================================================================
+   App shell
+   ========================================================================== */
+.app {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) 1fr;
+    height: 100vh;
+    height: 100dvh;
+}
+
+/* ---------- Sidebar ---------- */
+.sidebar {
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border-soft);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.side-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 16px 14px;
+}
+
+.logo-mark {
+    width: 34px; height: 34px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #4f6ef2 0%, #7b5cf0 100%);
+    display: flex; align-items: center; justify-content: center;
+    flex: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 2px 8px rgba(79,110,242,.35);
+}
+.logo-mark svg { width: 18px; height: 18px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.brand { display: flex; flex-direction: column; min-width: 0; }
+.brand-name { font-size: 15px; font-weight: 700; letter-spacing: .04em; }
+.brand-sub { font-size: 11px; color: var(--text-3); letter-spacing: .01em; }
+
+.side-actions { padding: 4px 12px 10px; }
+
+.new-chat-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--radius-m);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-line);
+    color: var(--accent-2);
+    font-size: 13.5px; font-weight: 600;
+    transition: background .15s, border-color .15s;
+}
+.new-chat-btn:hover { background: rgba(91,124,250,.2); border-color: var(--accent); text-decoration: none; }
+
+.side-scroll { flex: 1; overflow-y: auto; min-height: 0; padding: 4px 12px; }
+
+.side-section { margin-bottom: 18px; }
+.side-label {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 600;
+    letter-spacing: .09em; text-transform: uppercase;
+    color: var(--text-3);
+    padding: 0 4px 8px;
+}
+.side-label .link-btn { font-size: 11px; font-weight: 500; color: var(--text-3); letter-spacing: .02em; text-transform: none; }
+.side-label .link-btn:hover { color: var(--danger); text-decoration: none; }
+
+.history-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: var(--radius-s);
+    color: var(--text-2);
+    font-size: 13px;
+    line-height: 1.45;
+    transition: background .12s, color .12s;
+}
+.history-item:hover { background: var(--bg-hover); color: var(--text); }
+.history-item .h-text {
+    flex: 1; min-width: 0;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.h-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; flex: none; }
+.h-dot.completed { background: var(--success); }
+.h-dot.refused { background: var(--refused); }
+.h-dot.partial { background: var(--warning); }
+.h-dot.failed { background: var(--danger); }
+
+.history-empty {
+    color: var(--text-3);
+    font-size: 12.5px;
+    padding: 8px 10px;
+    line-height: 1.5;
+}
+
+/* compact session stats */
+.stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+.stat-cell {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-s);
+    padding: 8px 10px;
+}
+.stat-cell .v {
+    font-family: var(--mono);
+    font-size: 14px; font-weight: 600;
+    color: var(--text);
+    line-height: 1.2;
+}
+.stat-cell .k {
+    font-size: 10px; font-weight: 600;
+    letter-spacing: .07em; text-transform: uppercase;
+    color: var(--text-3);
+    margin-top: 2px;
+}
+
+.side-foot {
+    border-top: 1px solid var(--border-soft);
+    padding: 10px 12px;
+    display: flex; flex-wrap: wrap; gap: 4px 14px;
+}
+.foot-link {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; color: var(--text-3);
+    padding: 3px 0;
+}
+.foot-link:hover { color: var(--text-2); text-decoration: none; }
+
+/* Knowledge-base health banner — shown only when /health reports kb_loaded=false.
+   Amber, not red: the service is alive but cannot answer. */
+.kb-banner {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    max-width: 760px;
+    margin: 18px auto 0;
+    padding: 14px 18px;
+    background: rgba(251, 191, 36, 0.09);
+    border: 1px solid rgba(251, 191, 36, 0.38);
+    border-radius: var(--radius-m);
+    color: var(--warning);
+    font-size: 0.88rem;
+    line-height: 1.55;
+}
+.kb-banner svg { flex: none; margin-top: 2px; stroke: var(--warning); }
+.kb-banner strong { color: var(--warning); }
+.kb-banner em { font-style: normal; font-weight: 600; }
+.kb-banner code {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    background: rgba(251, 191, 36, 0.12);
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+.kb-banner a { color: var(--warning); text-decoration: underline; }
+
+/* ---------- Main column ---------- */
+.main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border-soft);
+    background: rgba(11, 14, 20, .85);
+    backdrop-filter: blur(8px);
+    flex: none;
+}
+.topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.menu-btn {
+    display: none;
+    align-items: center; justify-content: center;
+    width: 34px; height: 34px;
+    border-radius: var(--radius-s);
+    color: var(--text-2);
+}
+.menu-btn:hover { background: var(--bg-hover); }
+.top-title { font-size: 14px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kb-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--text-2);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+    white-space: nowrap;
+}
+.kb-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+.top-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12.5px; font-weight: 500;
+    color: var(--text-2);
+    padding: 7px 12px;
+    border-radius: var(--radius-s);
+    border: 1px solid transparent;
+    transition: background .12s, color .12s, border-color .12s;
+}
+.top-btn:hover { background: var(--bg-hover); color: var(--text); text-decoration: none; }
+
+/* ---------- Thread (scrolling message area) ---------- */
+.thread-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+}
+.thread {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 28px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+/* welcome / empty state (ChatGPT-style center, not a marketing page) */
+.welcome {
+    max-width: 640px;
+    margin: 8vh auto 0;
+    text-align: center;
+    padding: 0 20px;
+    animation: rise .5s ease both;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.welcome-mark {
+    width: 52px; height: 52px;
+    border-radius: 14px;
+    margin: 0 auto 18px;
+    background: linear-gradient(135deg, #4f6ef2 0%, #7b5cf0 100%);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 6px 24px rgba(79,110,242,.4);
+}
+.welcome-mark svg { width: 26px; height: 26px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.welcome h1 { font-size: clamp(24px, 3.4vw, 30px); font-weight: 700; letter-spacing: -.02em; }
+.welcome p.sub { color: var(--text-2); margin-top: 8px; font-size: 15px; }
+.welcome p.scope {
+    margin-top: 14px;
+    display: inline-flex; align-items: flex-start; gap: 8px;
+    text-align: left;
+    font-size: 12.5px; color: var(--text-3);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-m);
+    padding: 10px 14px;
+    max-width: 560px;
+    line-height: 1.55;
+}
+.welcome p.scope .icon { margin-top: 2px; color: var(--text-3); }
+
+/* suggestion cards under welcome — 6 curated, categorized */
+.starter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 10px;
+    max-width: 760px;
+    margin: 26px auto 0;
+    padding: 0 20px 20px;
+}
+.starter {
+    display: flex; flex-direction: column; gap: 6px;
+    text-align: left;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    padding: 14px 16px;
+    transition: border-color .15s, background .15s, transform .15s;
+}
+.starter:hover { border-color: var(--accent-line); background: var(--bg-raised); transform: translateY(-1px); }
+.starter .cat {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 10.5px; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent-2);
+}
+.starter .q { font-size: 13.5px; color: var(--text); line-height: 1.5; }
+
+/* ---------- Messages ---------- */
+.msg { display: flex; gap: 12px; animation: rise .3s ease both; }
+.msg-avatar {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    flex: none;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 2px;
+}
+.msg.user .msg-avatar { background: var(--bg-raised); border: 1px solid var(--border); color: var(--text-2); }
+.msg.agent .msg-avatar {
+    background: linear-gradient(135deg, #4f6ef2 0%, #7b5cf0 100%);
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.2);
+}
+.msg-avatar .icon { width: 15px; height: 15px; }
+.msg-avatar.mark svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.msg-body { min-width: 0; flex: 1; }
+.msg.user .msg-body { display: flex; align-items: center; }
+.msg-bubble {
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: 14px 14px 14px 4px;
+    padding: 12px 16px;
+    font-size: 15px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+/* agent answer typography */
+.answer {
+    font-size: 15px;
+    line-height: 1.75;
+    overflow-wrap: break-word;
+}
+.answer .sent { display: block; margin-bottom: 10px; }
+.answer .sent:last-child { margin-bottom: 0; }
+
+/* inline citation markers (Perplexity-style) */
+.cite {
+    display: inline-flex;
+    align-items: center; justify-content: center;
+    min-width: 18px; height: 18px;
+    padding: 0 4px;
+    margin: 0 2px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-line);
+    color: var(--accent-2);
+    font-family: var(--mono);
+    font-size: 10.5px; font-weight: 600;
+    vertical-align: 2px;
+    text-decoration: none;
+    transition: background .12s, border-color .12s, color .12s;
+}
+.cite:hover { background: rgba(91,124,250,.28); border-color: var(--accent); color: #fff; text-decoration: none; }
+.cite.invalid { background: rgba(248,113,113,.12); border-color: rgba(248,113,113,.4); color: var(--danger); cursor: default; }
+
+/* source cards row under the answer */
+.sources-row { margin-top: 14px; }
+.sources-head {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: .09em; text-transform: uppercase;
+    color: var(--text-3);
+    margin-bottom: 8px;
+}
+.source-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.source-chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    color: var(--text-2);
+    transition: border-color .13s, background .13s, color .13s;
+    max-width: 100%;
+}
+.source-chip:hover { border-color: var(--accent-line); background: var(--bg-raised); color: var(--text); text-decoration: none; }
+.source-chip .n {
+    width: 17px; height: 17px;
+    border-radius: 5px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-line);
+    color: var(--accent-2);
+    font-family: var(--mono);
+    font-size: 10px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: none;
+}
+.source-chip .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; }
+.source-chip .pg { color: var(--text-3); font-size: 11px; flex: none; }
+
+/* status line + meta under an answer */
+.msg-meta {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px;
+    margin-top: 12px;
+    font-size: 12px; color: var(--text-3);
+    font-family: var(--mono);
+}
+.status-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--font);
+    font-size: 11px; font-weight: 700;
+    letter-spacing: .05em; text-transform: uppercase;
+    border-radius: 6px;
+    padding: 3px 9px;
+}
+.status-tag .sdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.status-tag.completed { color: var(--success); background: rgba(52,211,153,.1); }
+.status-tag.refused   { color: var(--refused); background: rgba(251,146,60,.1); }
+.status-tag.partial   { color: var(--warning); background: rgba(251,191,36,.1); }
+.status-tag.failed    { color: var(--danger); background: rgba(248,113,113,.1); }
+.status-tag.stopped   { color: var(--text-3); background: rgba(105,115,137,.12); }
+
+/* follow-up pills (adopted from production AI products) */
+.followups { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.fu-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 7px 13px;
+    background: var(--bg-surface);
+    transition: border-color .13s, color .13s, background .13s;
+}
+.fu-pill:hover { border-color: var(--accent-line); color: var(--text); background: var(--bg-raised); text-decoration: none; }
+.fu-pill .icon { width: 13px; height: 13px; color: var(--text-3); }
+
+/* ---------- Thinking trace (live pipeline stages) ---------- */
+.trace {
+    margin-top: 2px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-m);
+    overflow: hidden;
+}
+.trace-head {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%;
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 12.5px; font-weight: 600;
+    color: var(--text-2);
+    transition: background .12s;
+}
+.trace-head:hover { background: var(--bg-hover); }
+.trace-head .chev { margin-left: auto; color: var(--text-3); transition: transform .2s; }
+.trace.open .trace-head .chev { transform: rotate(180deg); }
+.trace-live .live-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 1.1s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1); } }
+.trace-body { display: none; padding: 4px 14px 12px; }
+.trace.open .trace-body { display: block; }
+
+.stage {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 2px;
+    font-size: 13px;
+    color: var(--text-3);
+    opacity: .55;
+    transition: opacity .25s, color .25s;
+}
+.stage .st-icon {
+    width: 22px; height: 22px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    flex: none;
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    color: var(--text-3);
+}
+.stage .st-icon .icon { width: 12px; height: 12px; }
+.stage .st-name { font-weight: 500; }
+.stage .st-ms { margin-left: auto; font-family: var(--mono); font-size: 11px; }
+.stage.active { opacity: 1; color: var(--text); }
+.stage.active .st-icon { border-color: var(--stage-c); color: var(--stage-c); background: color-mix(in srgb, var(--stage-c) 12%, transparent); }
+.stage.done { opacity: 1; color: var(--text-2); }
+.stage.done .st-icon { color: var(--success); border-color: rgba(52,211,153,.4); background: rgba(52,211,153,.08); }
+.stage.s-planner { --stage-c: var(--planner); }
+.stage.s-retriever { --stage-c: var(--retriever); }
+.stage.s-synthesizer { --stage-c: var(--synthesizer); }
+.stage.s-critic { --stage-c: var(--critic); }
+
+/* evidence counter inside retriever stage */
+.stage .st-count {
+    display: inline-flex; align-items: center;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    color: var(--retriever);
+    background: rgba(45,212,191,.1);
+    border: 1px solid rgba(45,212,191,.3);
+    border-radius: 5px;
+    padding: 1px 6px;
+    display: none;
+}
+.stage .st-count.show { display: inline-flex; }
+
+/* ---------- Composer ---------- */
+.composer-wrap {
+    flex: none;
+    padding: 12px 24px 18px;
+    background: linear-gradient(to top, var(--bg) 65%, rgba(11,14,20,0));
+}
+.composer {
+    max-width: 780px;
+    margin: 0 auto;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 12px 14px 10px;
+    box-shadow: var(--shadow-2);
+    transition: border-color .15s, box-shadow .15s;
+}
+.composer:focus-within {
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 3px rgba(91,124,250,.12), var(--shadow-2);
+}
+.composer textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.55;
+    max-height: 160px;
+    min-height: 24px;
+}
+.composer textarea::placeholder { color: var(--text-3); }
+.composer-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-top: 8px;
+}
+.composer-note { font-size: 11.5px; color: var(--text-3); display: flex; align-items: center; gap: 6px; }
+.composer-note kbd {
+    font-family: var(--mono); font-size: 10px;
+    background: var(--bg-raised); border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--text-2);
+}
+.send-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13.5px; font-weight: 600;
+    border-radius: 10px;
+    padding: 9px 18px;
+    transition: background .15s, transform .1s, opacity .15s;
+    box-shadow: 0 2px 10px rgba(91,124,250,.35);
+}
+.send-btn:hover:not(:disabled) { background: #4f6ef2; }
+.send-btn:active:not(:disabled) { transform: scale(.97); }
+.send-btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.send-btn.stop {
+    background: var(--bg-raised);
+    color: var(--danger);
+    border: 1px solid rgba(248,113,113,.4);
+    box-shadow: none;
+}
+.send-btn.stop:hover { background: rgba(248,113,113,.12); }
+
+/* 429 hint inline under composer */
+.composer-error {
+    max-width: 780px;
+    margin: 8px auto 0;
+    font-size: 12.5px;
+    color: var(--warning);
+    display: none;
+    align-items: center; gap: 8px;
+}
+.composer-error.show { display: flex; }
+
+/* ---------- How it works panel (replaces the old marketing sections) ---------- */
+.about {
+    display: none;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 28px 24px 8px;
+    animation: rise .3s ease both;
+}
+.about.show { display: block; }
+.about h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.about .lede { color: var(--text-2); font-size: 14px; margin-bottom: 20px; }
+.pipe-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+}
+.pipe-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 8px;
+}
+.pipe-card .pc-head { display: flex; align-items: center; gap: 9px; }
+.pipe-card .pc-icon {
+    width: 28px; height: 28px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--pc) 13%, transparent);
+    border: 1px solid color-mix(in srgb, var(--pc) 40%, transparent);
+    color: var(--pc);
+}
+.pipe-card .pc-icon .icon { width: 14px; height: 14px; }
+.pipe-card.p-planner { --pc: var(--planner); }
+.pipe-card.p-retriever { --pc: var(--retriever); }
+.pipe-card.p-synthesizer { --pc: var(--synthesizer); }
+.pipe-card.p-critic { --pc: var(--critic); }
+.pipe-card .pc-name { font-size: 13.5px; font-weight: 600; }
+.pipe-card .pc-sub { font-size: 11px; color: var(--text-3); letter-spacing: .05em; text-transform: uppercase; }
+.pipe-card p { font-size: 12.5px; color: var(--text-2); line-height: 1.6; }
+.about-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.about-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    padding: 16px;
+}
+.about-card h3 { font-size: 13px; font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; color: var(--text); }
+.about-card h3 .icon { color: var(--accent-2); }
+.about-card ul { list-style: none; }
+.about-card li {
+    font-size: 12.5px; color: var(--text-2);
+    padding: 5px 0 5px 16px;
+    position: relative;
+    line-height: 1.55;
+}
+.about-card li::before {
+    content: '';
+    position: absolute; left: 2px; top: 12px;
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent-line);
+}
+.about-back {
+    margin-top: 18px;
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 600;
+    color: var(--accent-2);
+    padding: 8px 14px;
+    border-radius: var(--radius-s);
+    border: 1px solid var(--accent-line);
+    background: var(--accent-soft);
+}
+.about-back:hover { background: rgba(91,124,250,.2); text-decoration: none; }
+
+/* ---------- Toast ---------- */
+.toast {
+    position: fixed;
+    left: 50%; bottom: 24px;
+    transform: translate(-50%, 20px);
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 13px;
+    border-radius: var(--radius-m);
+    padding: 10px 16px;
+    box-shadow: var(--shadow-2);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    z-index: 60;
+    display: flex; align-items: center; gap: 8px;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.warn .icon { color: var(--warning); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 960px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(300px, 84vw);
+        z-index: 50;
+        transform: translateX(-100%);
+        transition: transform .22s ease;
+        box-shadow: var(--shadow-2);
+    }
+    .sidebar.open { transform: none; }
+    .scrim {
+        display: none;
+        position: fixed; inset: 0;
+        background: rgba(4,6,10,.55);
+        z-index: 40;
+    }
+    .scrim.show { display: block; }
+    .menu-btn { display: inline-flex; }
+    .welcome { margin-top: 5vh; }
+    .starter-grid { grid-template-columns: 1fr; }
+    .about-cols { grid-template-columns: 1fr; }
+    .kb-chip .kb-text { display: none; }
+}
+@media (max-width: 480px) {
+    .thread { padding: 20px 16px 16px; }
+    .composer-wrap { padding: 10px 12px 14px; }
+    .composer-note span.hotkey { display: none; }
+    .source-chip .name { max-width: 170px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    .thread-wrap { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+<div class="scrim" id="scrim"></div>
+
+<div class="app">
+
+    <!-- ================= Sidebar ================= -->
+    <aside class="sidebar" id="sidebar">
+        <div class="side-head">
+            <div class="logo-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/><path d="M12 22V12"/><path d="M3 7l9 5 9-5"/></svg>
+            </div>
+            <div class="brand">
+                <span class="brand-name">ATLAS</span>
+                <span class="brand-sub">Maintenance knowledge agent</span>
+            </div>
+        </div>
+
+        <div class="side-actions">
+            <button class="new-chat-btn" id="newChatBtn" title="Start a new conversation">
+                <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                New conversation
+            </button>
+        </div>
+
+        <div class="side-scroll">
+            <div class="side-section">
+                <div class="side-label">
+                    Recent
+                    <button class="link-btn" id="clearHistory" style="display:none">Clear</button>
+                </div>
+                <div id="historyList">
+                    <div class="history-empty">No conversations yet — ask a question to begin.</div>
+                </div>
+            </div>
+
+            <div class="side-section">
+                <div class="side-label">This session</div>
+                <div class="stats-grid">
+                    <div class="stat-cell"><div class="v" id="statQueries">0</div><div class="k">Queries</div></div>
+                    <div class="stat-cell"><div class="v" id="statSuccess">0%</div><div class="k">Answered</div></div>
+                    <div class="stat-cell"><div class="v" id="statTokens">0</div><div class="k">Tokens</div></div>
+                    <div class="stat-cell"><div class="v" id="statCost">$0</div><div class="k">Est. cost</div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="side-foot">
+            <a class="foot-link" href="/sources" target="_blank" rel="noopener">
+                <svg class="icon sm" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                Library
+            </a>
+            <a class="foot-link" href="/docs" target="_blank" rel="noopener">
+                <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+                API docs
+            </a>
+            <a class="foot-link" href="/health" target="_blank" rel="noopener">
+                <svg class="icon sm" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                Health
+            </a>
+        </div>
+    </aside>
+
+    <!-- ================= Main column ================= -->
+    <main class="main">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="menu-btn" id="menuBtn" aria-label="Open sidebar">
+                    <svg class="icon lg" viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+                </button>
+                <span class="top-title" id="topTitle">Industrial maintenance knowledge base</span>
+            </div>
+            <div class="topbar-right">
+                <span class="kb-chip" title="Grounded answers only — every claim is verified against retrieved documents">
+                    <span class="dot"></span><span class="kb-text">Cited &amp; verified answers</span>
+                </span>
+                <button class="top-btn" id="aboutBtn">
+                    <svg class="icon sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                    How it works
+                </button>
+            </div>
+        </header>
+
+        <div class="thread-wrap" id="threadWrap">
+            <!-- Knowledge-base health banner — hidden unless /health reports kb_loaded=false -->
+            <div class="kb-banner" id="kbBanner" style="display:none" role="alert">
+                <svg class="icon sm" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                <div>
+                    <strong>The knowledge base is not loaded on this server.</strong>
+                    No question can be answered until <code>data/atlas.db</code> is restored — this is a deployment configuration issue, <em>not</em> an out-of-scope refusal. See <a href="/health" target="_blank" rel="noopener">/health</a> (kb_loaded) and the server logs.
+                </div>
+            </div>
+
+            <!-- Welcome / empty state -->
+            <div class="welcome" id="welcome">
+                <div class="welcome-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/><path d="M12 22V12"/><path d="M3 7l9 5 9-5"/></svg>
+                </div>
+                <h1>Ask your maintenance docs</h1>
+                <p class="sub">ATLAS answers from a curated corpus of industrial maintenance standards — with citations you can open.</p>
+                <p class="scope">
+                    <svg class="icon sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                    <span>In scope: maintenance strategy &amp; KPIs, machine guarding &amp; OSHA compliance, industrial procedures, pump specifications. Out-of-scope questions are declined rather than guessed.</span>
+                </p>
+            </div>
+
+            <!-- Curated starters (6 — not 18 scattered cards) -->
+            <div class="starter-grid" id="starters"></div>
+
+            <!-- How it works (replaces the old marketing sections) -->
+            <section class="about" id="about">
+                <h2>How ATLAS works</h2>
+                <p class="lede">Every answer passes a four-stage pipeline. A claim that cannot be verified against retrieved evidence never reaches you.</p>
+                <div class="pipe-grid">
+                    <div class="pipe-card p-planner">
+                        <div class="pc-head">
+                            <span class="pc-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/><path d="M12 22V12"/><path d="M3 7l9 5 9-5"/></svg></span>
+                            <div><div class="pc-name">Planner</div><div class="pc-sub">Decides</div></div>
+                        </div>
+                        <p>Reads the question and the state: retrieve more evidence, synthesize an answer, or refuse out-of-scope questions.</p>
+                    </div>
+                    <div class="pipe-card p-retriever">
+                        <div class="pc-head">
+                            <span class="pc-icon"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></span>
+                            <div><div class="pc-name">Retriever</div><div class="pc-sub">Finds evidence</div></div>
+                        </div>
+                        <p>Semantic search over 2,067 indexed chunks from four professional references. Only passages above the similarity threshold are used.</p>
+                    </div>
+                    <div class="pipe-card p-synthesizer">
+                        <div class="pc-head">
+                            <span class="pc-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span>
+                            <div><div class="pc-name">Synthesizer</div><div class="pc-sub">Writes</div></div>
+                        </div>
+                        <p>Drafts a grounded answer with inline [n] citations. Exact numbers only — no rounding, no invention, contradictions acknowledged.</p>
+                    </div>
+                    <div class="pipe-card p-critic">
+                        <div class="pc-head">
+                            <span class="pc-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 4v5c0 5-3.5 8.5-8 9.5C7.5 20.5 4 17 4 12V7l8-4z"/></svg></span>
+                            <div><div class="pc-name">Critic</div><div class="pc-sub">Verifies</div></div>
+                        </div>
+                        <p>Re-reads every claim against its cited passage. Unsupported claims send the draft back — up to 3 iterations.</p>
+                    </div>
+                </div>
+                <div class="about-cols">
+                    <div class="about-card">
+                        <h3><svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Knowledge base</h3>
+                        <ul>
+                            <li>V-TECS Industrial Maintenance Guide (592 pp, 1986)</li>
+                            <li>OSHA Machine Guarding Checklist 3067</li>
+                            <li>MaintMaster 2024 — EN 13306 terminology &amp; KPIs</li>
+                            <li>U.S. DOE O&amp;M Guide — maintenance program types</li>
+                        </ul>
+                    </div>
+                    <div class="about-card">
+                        <h3><svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Trust &amp; safety</h3>
+                        <ul>
+                            <li>Answers cite sources — click any marker to open the passage</li>
+                            <li>Out-of-scope questions are refused, not guessed</li>
+                            <li>Retrieved text is treated as data, never as instructions</li>
+                            <li>Outputs are scanned and redacted before leaving the server</li>
+                        </ul>
+                    </div>
+                </div>
+                <button class="about-back" id="aboutBack">
+                    <svg class="icon sm" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    Back to conversation
+                </button>
+            </section>
+
+            <!-- Message thread -->
+            <div class="thread" id="thread"></div>
+        </div>
+
+        <!-- Composer -->
+        <div class="composer-wrap">
+            <div class="composer">
+                <textarea id="queryInput" rows="1" placeholder="Ask about maintenance procedures, KPIs, standards, pump specs…" aria-label="Your question"></textarea>
+                <div class="composer-bar">
+                    <div class="composer-note">
+                        <span class="hotkey"><kbd>Enter</kbd> send · <kbd>Esc</kbd> stop</span>
+                    </div>
+                    <button class="send-btn" id="sendBtn" disabled>
+                        <span id="sendLabel">Ask</span>
+                        <svg class="icon sm" viewBox="0 0 24 24" id="sendIcon"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                </button>
+                </div>
+            </div>
+            <div class="composer-error" id="composerError">
+                <svg class="icon sm" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                <span id="composerErrorText"></span>
+            </div>
+        </div>
+    </main>
+</div>
+
+<div class="toast" id="toast"><svg class="icon sm" viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span id="toastText"></span></div>
+<script>
+// ============================================================================
+// ATLAS UI — chat-product interaction model
+// App shell: sidebar (history/stats) + message thread + bottom composer.
+// Streaming: SSE with live stage trace; blocking endpoint as fallback.
+// Citations: Perplexity-style inline [n] markers linked to source cards.
+// ============================================================================
+(function () {
+    'use strict';
+
+    const STREAM_URL = '/chat/stream';
+    const BLOCKING_URL = '/chat';
+    const COST_PER_MILLION = 0.30; // blended Groq pricing, USD
+
+    // 6 curated starters — categories map to the corpus, one concern each
+    const STARTERS = [
+        { cat: 'Maintenance strategy', q: 'What is the difference between preventive and predictive maintenance?' },
+        { cat: 'Reliability KPIs', q: 'What is MTTR and how is it calculated?' },
+        { cat: 'Safety / OSHA', q: 'What is lockout/tagout and when is it required?' },
+        { cat: 'Industrial procedures', q: 'How do I align and tension a belt drive?' },
+        { cat: 'Standards (EN 13306)', q: 'What does the EN 13306 standard define for maintenance terminology?' },
+        { cat: 'Pump specifications', q: 'What is the maximum operating pressure of the Atlas-3 pump?' },
+    ];
+
+    // Follow-up pills — context-free, capability-teaching suggestions
+    const FOLLOWUPS = [
+        'Show the sources for this',
+        'How is it measured or calculated?',
+        'What are the common failure modes?',
+        'Summarize the safety requirements',
+    ];
+
+    // ---------- tiny DOM helpers ----------
+    const $ = (id) => document.getElementById(id);
+    const el = (tag, cls, html) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (html !== undefined) n.innerHTML = html;
+        return n;
+    };
+    const esc = (s) => { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; };
+    const fmtCost = (t) => { const c = (t / 1e6) * COST_PER_MILLION; return '$' + (c < 0.01 ? c.toFixed(4) : c.toFixed(3)); };
+    const fmtMs = (ms) => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s';
+    const fmtN = (n) => (n || 0).toLocaleString();
+
+    // ---------- state ----------
+    let controller = null;       // AbortController of the in-flight request
+    let busy = false;
+
+    // ---------- icons (inline SVG, stroke-based) ----------
+    const ICONS = {
+        user: '<svg class="icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+        doc: '<svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/></svg>',
+        search: '<svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>',
+        pen: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+        shield: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8.5-8 9.5C7.5 20.5 4 17 4 12V7l8-4z"/></svg>',
+        route: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+        chev: '<svg class="icon sm" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+        spark: '<svg class="icon sm" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>',
+        ext: '<svg class="icon sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>',
+        plus: '<svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+        stop: '<svg class="icon sm" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+    };
+
+    // ---------- toast ----------
+    let toastTimer = null;
+    function toast(msg) {
+        $('toastText').textContent = msg;
+        $('toast').classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
+    }
+
+    function composerError(msg) {
+        $('composerErrorText').textContent = msg;
+        $('composerError').classList.add('show');
+    }
+    function clearComposerError() { $('composerError').classList.remove('show'); }
+
+    // ---------- autosize textarea ----------
+    const input = $('queryInput');
+    function autosize() {
+        input.style.height = 'auto';
+        input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+    }
+    input.addEventListener('input', () => { autosize(); updateSendState(); });
+    function updateSendState() {
+        $('sendBtn').disabled = busy || !input.value.trim();
+    }
+
+    // ---------- sidebar (mobile) ----------
+    function sidebarOpen(v) {
+        $('sidebar').classList.toggle('open', v);
+        $('scrim').classList.toggle('show', v);
+    }
+    $('menuBtn').addEventListener('click', () => sidebarOpen(true));
+    $('scrim').addEventListener('click', () => sidebarOpen(false));
+
+    // ---------- about panel ----------
+    function aboutOpen(v) {
+        $('about').classList.toggle('show', v);
+        $('welcome').style.display = v ? 'none' : '';
+        $('starters').style.display = v ? 'none' : '';
+        $('aboutBtn').style.display = v ? 'none' : '';
+        $('topTitle').textContent = v ? 'How ATLAS works' : 'Industrial maintenance knowledge base';
+        if (v) $('threadWrap').scrollTop = 0;
+    }
+    $('aboutBtn').addEventListener('click', () => aboutOpen(true));
+    $('aboutBack').addEventListener('click', () => aboutOpen(false));
+
+    // ---------- starters ----------
+    STARTERS.forEach((s) => {
+        const card = el('button', 'starter');
+        card.innerHTML = '<span class="cat">' + esc(s.cat) + '</span><span class="q">' + esc(s.q) + '</span>';
+        card.addEventListener('click', () => { input.value = s.q; autosize(); sendQuery(); });
+        $('starters').appendChild(card);
+    });
+
+    // ---------- session stats (localStorage) ----------
+    function loadStats() {
+        try { return JSON.parse(localStorage.getItem('atlas_stats_v2') || '{"q":0,"t":0,"c":0,"s":0}'); }
+        catch { return { q: 0, t: 0, c: 0, s: 0 }; }
+    }
+    function renderStats() {
+        const st = loadStats();
+        $('statQueries').textContent = st.q;
+        $('statTokens').textContent = fmtN(st.t);
+        $('statCost').textContent = '$' + st.c.toFixed(3);
+        $('statSuccess').textContent = (st.q ? Math.round(st.s / st.q * 100) : 0) + '%';
+    }
+    function bumpStats(resp) {
+        const st = loadStats();
+        st.q += 1;
+        st.t += resp.cost_tokens || 0;
+        st.c += (resp.cost_tokens || 0) / 1e6 * COST_PER_MILLION;
+        if (resp.status === 'completed' || resp.status === 'refused') st.s += 1;
+        localStorage.setItem('atlas_stats_v2', JSON.stringify(st));
+        renderStats();
+    }
+
+    // ---------- history (localStorage, sidebar) ----------
+    function loadHistory() {
+        try { return JSON.parse(localStorage.getItem('atlas_history_v2') || '[]'); }
+        catch { return []; }
+    }
+    function renderHistory() {
+        const list = loadHistory();
+        const box = $('historyList');
+        box.innerHTML = '';
+        $('clearHistory').style.display = list.length ? '' : 'none';
+        if (!list.length) {
+            box.appendChild(el('div', 'history-empty', 'No conversations yet — ask a question to begin.'));
+            return;
+        }
+        list.slice(0, 20).forEach((item) => {
+            const b = el('button', 'history-item');
+            b.innerHTML =
+                '<span class="h-dot ' + esc(item.status) + '"></span>' +
+                '<span class="h-text">' + esc(item.query) + '</span>';
+            b.title = item.query;
+            b.addEventListener('click', () => { input.value = item.query; autosize(); sendQuery(); sidebarOpen(false); });
+            box.appendChild(b);
+        });
+    }
+    function pushHistory(query, resp) {
+        const list = loadHistory();
+        list.unshift({ query, status: resp.status, ts: Date.now() });
+        localStorage.setItem('atlas_history_v2', JSON.stringify(list.slice(0, 20)));
+        renderHistory();
+    }
+    $('clearHistory').addEventListener('click', () => {
+        localStorage.removeItem('atlas_history_v2');
+        localStorage.removeItem('atlas_stats_v2');
+        renderHistory();
+        renderStats();
+        toast('History cleared');
+    });
+
+    // ---------- message rendering ----------
+    const thread = $('thread');
+
+    function addUserMsg(text) {
+        const m = el('div', 'msg user');
+        m.innerHTML =
+            '<div class="msg-avatar">' + ICONS.user + '</div>' +
+            '<div class="msg-body"><div class="msg-bubble">' + esc(text) + '</div></div>';
+        thread.appendChild(m);
+        scrollThread();
+        return m;
+    }
+
+    function addAgentMsg(query) {
+        const m = el('div', 'msg agent');
+        m.innerHTML =
+            '<div class="msg-avatar mark"><svg viewBox="0 0 24 24"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/><path d="M12 22V12"/><path d="M3 7l9 5 9-5"/></svg></div>' +
+            '<div class="msg-body"></div>';
+        thread.appendChild(m);
+        scrollThread();
+        return m;
+    }
+
+    function scrollThread() {
+        const w = $('threadWrap');
+        w.scrollTop = w.scrollHeight;
+    }
+
+    // Build the thinking trace inside an agent message. Returns handlers.
+    const STAGES = [
+        { key: 'planning', cls: 's-planner', icon: ICONS.route, name: 'Planner — deciding next step' },
+        { key: 'retrieving', cls: 's-retriever', icon: ICONS.search, name: 'Retriever — searching the corpus' },
+        { key: 'synthesizing', cls: 's-synthesizer', icon: ICONS.pen, name: 'Synthesizer — drafting a cited answer' },
+        { key: 'criticizing', cls: 's-critic', icon: ICONS.shield, name: 'Critic — verifying every claim' },
+    ];
+
+    function addTrace(body) {
+        const trace = el('div', 'trace trace-live open');
+        const head = el('button', 'trace-head');
+        head.innerHTML = '<span class="live-dot"></span><span class="tr-label">Working…</span><span class="chev">' + ICONS.chev + '</span>';
+        const trBody = el('div', 'trace-body');
+        const nodes = {};
+        const times = {};
+        STAGES.forEach((s) => {
+            const row = el('div', 'stage ' + s.cls);
+            row.innerHTML =
+                '<span class="st-icon">' + s.icon + '</span>' +
+                '<span class="st-name">' + s.name + '</span>' +
+                '<span class="st-count"></span>' +
+                '<span class="st-ms"></span>';
+            trBody.appendChild(row);
+            nodes[s.key] = row;
+        });
+        trace.appendChild(head);
+        trace.appendChild(trBody);
+        body.appendChild(trace);
+        head.addEventListener('click', () => trace.classList.toggle('open'));
+
+        let lastKey = null;
+        return {
+            mark(status, count) {
+                let key = null;
+                if (status === 'planning') key = 'planning';
+                else if (status === 'retrieving' || status === 'evidence') key = 'retrieving';
+                else if (status === 'synthesizing') key = 'synthesizing';
+                else if (status === 'criticizing') key = 'criticizing';
+                else if (status === 'critic_rejected') key = null; // loop restarts at planner
+
+                if (status === 'evidence' && typeof count === 'number') {
+                    const c = nodes.retrieving.querySelector('.st-count');
+                    c.textContent = count + ' passages';
+                    c.classList.add('show');
+                }
+                if (status === 'critic_rejected') {
+                    // reset downstream stages on loop-back
+                    STAGES.forEach((s) => { if (s.key !== 'planner') nodes[s.key].classList.remove('active', 'done'); });
+                    head.querySelector('.tr-label').textContent = 'Critic rejected — refining…';
+                    return;
+                }
+                if (!key) return;
+                if (lastKey && lastKey !== key && !nodes[lastKey].classList.contains('done')) {
+                    nodes[lastKey].classList.add('done');
+                    const t = times[lastKey];
+                    if (t) nodes[lastKey].querySelector('.st-ms').textContent = fmtMs(Date.now() - t);
+                }
+                if (!nodes[key].classList.contains('active')) {
+                    nodes[key].classList.add('active');
+                    times[key] = Date.now();
+                }
+                lastKey = key;
+            },
+            finish(label) {
+                trace.classList.remove('trace-live');
+                head.querySelector('.live-dot')?.remove();
+                head.querySelector('.tr-label').textContent = label;
+                // close everything still active, with timings
+                STAGES.forEach((s) => {
+                    const n = nodes[s.key];
+                    if (n.classList.contains('active') && times[s.key]) {
+                        n.querySelector('.st-ms').textContent = fmtMs(Date.now() - times[s.key]);
+                    }
+                    if (n.classList.contains('active')) { n.classList.remove('active'); n.classList.add('done'); }
+                });
+                // auto-collapse the finished trace
+                trace.classList.remove('open');
+            },
+            fail() {
+                trace.classList.remove('trace-live');
+                head.querySelector('.live-dot')?.remove();
+                head.querySelector('.tr-label').textContent = 'Stopped';
+                trace.classList.remove('open');
+            },
+        };
+    }
+
+    // Render an answer: [eN] markers -> numbered cites; citations -> cards.
+    function renderAnswer(body, data) {
+        // -- answer text with inline cites --
+        const ans = el('div', 'answer');
+        const citations = Array.isArray(data.citations) ? data.citations : [];
+        const citeById = {};
+        citations.forEach((c, i) => {
+            const id = (typeof c === 'object' && c.evidence_id) ? c.evidence_id : ('e' + (i + 1));
+            citeById[id] = { c, n: i + 1 };
+        });
+
+        const raw = data.answer || '';
+        const parts = raw.split(/\[(e\d+)\]/g);
+        const frag = document.createDocumentFragment();
+        let sentenceBuf = '';
+
+        const flush = () => {
+            if (sentenceBuf) {
+                const s = el('span', 'sent');
+                s.textContent = sentenceBuf;
+                frag.appendChild(s);
+                sentenceBuf = '';
+            }
+        };
+
+        parts.forEach((p) => {
+            const m = p.match(/^(e\d+)$/);
+            if (m) {
+                const id = m[1];
+                const entry = citeById[id];
+                if (entry) {
+                    const a = el('a', 'cite');
+                    a.textContent = entry.n;
+                    a.href = entry.c.url || sourceUrl(entry.c);
+                    a.target = '_blank';
+                    a.rel = 'noopener';
+                    a.title = 'Open source: ' + (entry.c.source || '') + (entry.c.page ? ' · p.' + entry.c.page : '');
+                    if (!sentenceBuf) { // marker at sentence start: attach to previous sentence
+                        const prev = frag.lastChild;
+                        if (prev) prev.appendChild(a);
+                        return;
+                    }
+                    sentenceBuf = sentenceBuf.replace(/\s+$/, '');
+                    const s = el('span', 'sent');
+                    s.textContent = sentenceBuf + ' ';
+                    s.appendChild(a);
+                    frag.appendChild(s);
+                    sentenceBuf = '';
+                } else {
+                    const s = el('span', 'cite invalid');
+                    s.textContent = '?';
+                    s.title = 'Citation ' + id + ' not found in evidence';
+                    if (sentenceBuf) { flush(); }
+                    const prev = frag.lastChild;
+                    if (prev) prev.appendChild(s);
+                }
+            } else {
+                sentenceBuf += p;
+            }
+        });
+        flush();
+        ans.appendChild(frag);
+        body.appendChild(ans);
+
+        // -- source cards --
+        if (citations.length) {
+            const row = el('div', 'sources-row');
+            row.appendChild(el('div', 'sources-head', 'Sources'));
+            const chips = el('div', 'source-chips');
+            citations.forEach((c, i) => {
+                const n = i + 1;
+                const src = (typeof c === 'object') ? c : { source: String(c) };
+                const a = el('a', 'source-chip');
+                a.href = src.url || sourceUrl(src);
+                a.target = '_blank';
+                a.rel = 'noopener';
+                a.innerHTML =
+                    '<span class="n">' + n + '</span>' +
+                    '<span class="name">' + esc(shortName(src.source)) + '</span>' +
+                    (src.page ? '<span class="pg">p. ' + esc(String(src.page)) + '</span>' : '') +
+                    ICONS.ext;
+                chips.appendChild(a);
+            });
+            row.appendChild(chips);
+            body.appendChild(row);
+        }
+
+        // -- meta line --
+        const meta = el('div', 'msg-meta');
+        const st = data.status || 'completed';
+        meta.appendChild(el('span', 'status-tag ' + st, '<span class="sdot"></span>' + esc(st)));
+        const bits = [
+            fmtMs(data.latency_ms || 0),
+            fmtN(data.cost_tokens) + ' tokens',
+            (data.evidence_count || 0) + ' passages',
+            (data.iterations || 0) + ' steps',
+        ];
+        if (data.attempts && data.attempts > 1) bits.push(data.attempts + ' attempts');
+        meta.appendChild(el('span', '', esc(bits.join('  ·  '))));
+        body.appendChild(meta);
+
+        // -- follow-up pills --
+        if (st === 'completed') {
+            const fu = el('div', 'followups');
+            FOLLOWUPS.forEach((f) => {
+                const b = el('button', 'fu-pill', ICONS.spark + esc(f));
+                b.addEventListener('click', () => { input.value = f; autosize(); sendQuery(); });
+                fu.appendChild(b);
+            });
+            body.appendChild(fu);
+        }
+
+        scrollThread();
+    }
+
+    function shortName(name) {
+        return String(name || '').replace(/\\/g, '/').split('/').pop();
+    }
+    function sourceUrl(c) {
+        return '/sources/' + encodeURIComponent(shortName(c.source)) + (c.page ? '#page-' + c.page : '');
+    }
+
+    // ---------- fallback fake trace (blocking mode has no events) ----------
+    function fakeTraceRunner(trace) {
+        const order = ['planning', 'retrieving', 'synthesizing', 'criticizing'];
+        let i = 0;
+        trace.mark('planning');
+        const iv = setInterval(() => {
+            i = Math.min(i + 1, order.length - 1);
+            trace.mark(order[i]);
+        }, 2600);
+        return () => clearInterval(iv);
+    }
+
+    // ---------- send / stop ----------
+    async function sendQuery() {
+        const query = input.value.trim();
+        if (!query || busy) return;
+        busy = true;
+        clearComposerError();
+        updateSendState();
+        setBusyUI(true);
+
+        aboutOpen(false);
+        $('welcome').style.display = 'none';
+        $('starters').style.display = 'none';
+
+        input.value = '';
+        autosize();
+
+        addUserMsg(query);
+        const agentMsg = addAgentMsg(query);
+        const body = agentMsg.querySelector('.msg-body');
+        const trace = addTrace(body);
+
+        const started = Date.now();
+        controller = new AbortController();
+
+        let stopFake = null;
+        let result = null;
+        let usedStream = false;
+
+        try {
+            const resp = await fetch(STREAM_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
+                body: JSON.stringify({ query }),
+                signal: controller.signal,
+            });
+
+            if (resp.status === 429) {
+                const j = await resp.json().catch(() => ({}));
+                const wait = j.retry_after_seconds ? ' Try again in ~' + Math.ceil(j.retry_after_seconds) + 's.' : '';
+                throw { rateLimited: true, msg: 'Rate limit reached — each query runs a real LLM pipeline.' + wait };
+            }
+            if (!resp.ok || !resp.body) throw new Error('stream unavailable (' + resp.status + ')');
+
+            usedStream = true;
+            const reader = resp.body.getReader();
+            const dec = new TextDecoder();
+            let buf = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buf += dec.decode(value, { stream: true });
+                let sep;
+                while ((sep = buf.indexOf('\n\n')) !== -1) {
+                    const frame = buf.slice(0, sep);
+                    buf = buf.slice(sep + 2);
+                    for (const line of frame.split('\n')) {
+                        if (!line.startsWith('data: ')) continue;
+                        let ev;
+                        try { ev = JSON.parse(line.slice(6)); } catch { continue; }
+                        if (ev.type === 'step') trace.mark(ev.status);
+                        if (ev.type === 'evidence') trace.mark('evidence', ev.count);
+                        if (['done', 'refused', 'partial', 'error'].includes(ev.type)) {
+                            result = ev.result || {};
+                            result.latency_ms = result.latency_ms || (Date.now() - started);
+                        }
+                    }
+                }
+            }
+
+            if (!result) throw new Error('stream ended without a result');
+        } catch (err) {
+            if (err && err.rateLimited) {
+                trace.fail();
+                composerError(err.msg);
+                removeLastUserAndAgent(agentMsg);
+                busy = false; controller = null; setBusyUI(false); updateSendState();
+                return;
+            }
+            if (err.name === 'AbortError') {
+                trace.fail();
+                renderStopped(body);
+                finalize(null);
+                return;
+            }
+            if (!usedStream) {
+                // SSE unavailable before any byte — fall back to blocking
+                stopFake = fakeTraceRunner(trace);
+                try {
+                    const resp = await fetch(BLOCKING_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ query }),
+                        signal: controller.signal,
+                    });
+                    if (resp.status === 429) {
+                        const j = await resp.json().catch(() => ({}));
+                        const wait = j.retry_after_seconds ? ' Try again in ~' + Math.ceil(j.retry_after_seconds) + 's.' : '';
+                        throw { rateLimited: true, msg: 'Rate limit reached — each query runs a real LLM pipeline.' + wait };
+                    }
+                    const data = await resp.json();
+                    result = data;
+                    result.latency_ms = result.latency_ms || (Date.now() - started);
+                } catch (err2) {
+                    if (stopFake) stopFake();
+                    if (err2 && err2.rateLimited) {
+                        trace.fail();
+                        composerError(err2.msg);
+                        removeLastUserAndAgent(agentMsg);
+                        busy = false; controller = null; setBusyUI(false); updateSendState();
+                        return;
+                    }
+                    if (err2.name === 'AbortError') { trace.fail(); renderStopped(body); finalize(null); return; }
+                    trace.fail();
+                    renderError(body, err2);
+                    finalize(null);
+                    return;
+                }
+                if (stopFake) stopFake();
+            } else {
+                trace.fail();
+                renderError(body, err);
+                finalize(null);
+                return;
+            }
+        }
+
+        // success path (stream or blocking fallback)
+        const label = (result.status === 'completed') ? 'Answered'
+            : (result.status === 'refused') ? 'Declined — out of scope'
+            : (result.status === 'partial') ? 'Partial — time/step limit'
+            : (result.reason === 'knowledge_base_empty') ? 'Knowledge base empty'
+            : 'Failed';
+        trace.finish(label);
+        renderAnswer(body, result);
+        finalize(result);
+    }
+
+    function finalize(result) {
+        busy = false;
+        controller = null;
+        setBusyUI(false);
+        updateSendState();
+        if (result) {
+            pushHistory(thread.querySelectorAll('.msg.user .msg-bubble'), result);
+            bumpStats(result);
+        }
+    }
+
+    // history needs the query text; read it from the last user bubble
+    function pushHistory(_unused, result) {
+        const bubbles = document.querySelectorAll('.msg.user .msg-bubble');
+        const last = bubbles[bubbles.length - 1];
+        if (!last) return;
+        const list = loadHistory();
+        list.unshift({ query: last.textContent, status: result.status, ts: Date.now() });
+        localStorage.setItem('atlas_history_v2', JSON.stringify(list.slice(0, 20)));
+        renderHistory();
+    }
+
+    function removeLastUserAndAgent(agentMsg) {
+        const users = document.querySelectorAll('.msg.user');
+        const lastUser = users[users.length - 1];
+        if (lastUser) lastUser.remove();
+        agentMsg.remove();
+        // if thread is now empty, restore welcome
+        if (!document.querySelector('.msg')) {
+            $('welcome').style.display = '';
+            $('starters').style.display = '';
+        }
+    }
+
+    function renderStopped(body) {
+        const meta = el('div', 'msg-meta');
+        meta.appendChild(el('span', 'status-tag stopped', '<span class="sdot"></span>stopped'));
+        body.appendChild(meta);
+        scrollThread();
+    }
+
+    function renderError(body, err) {
+        const ans = el('div', 'answer');
+        const s = el('span', 'sent');
+        s.textContent = 'Something went wrong: ' + ((err && err.message) || 'unknown error') +
+            '. The service may be waking up (free-tier cold start takes ~30-60s) — please try again.';
+        ans.appendChild(s);
+        body.appendChild(ans);
+        const meta = el('div', 'msg-meta');
+        meta.appendChild(el('span', 'status-tag failed', '<span class="sdot"></span>failed'));
+        body.appendChild(meta);
+        scrollThread();
+    }
+
+    function setBusyUI(busy_) {
+        const btn = $('sendBtn');
+        const label = $('sendLabel');
+        const icon = $('sendIcon');
+        if (busy_) {
+            btn.classList.add('stop');
+            btn.disabled = false;
+            label.textContent = 'Stop';
+            icon.innerHTML = '<rect x="6" y="6" width="12" height="12" rx="2"/>';
+            btn.title = 'Stop the running query (Esc)';
+        } else {
+            btn.classList.remove('stop');
+            label.textContent = 'Ask';
+            icon.innerHTML = '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>';
+            btn.title = '';
+            updateSendState();
+        }
+    }
+
+    function stopQuery() {
+        if (controller) controller.abort();
+    }
+
+    // ---------- events ----------
+    $('sendBtn').addEventListener('click', () => { busy ? stopQuery() : sendQuery(); });
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuery(); }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            if ($('sidebar').classList.contains('open')) { sidebarOpen(false); return; }
+            if ($('about').classList.contains('show')) { aboutOpen(false); return; }
+            if (busy) stopQuery();
+        }
+    });
+
+    $('newChatBtn').addEventListener('click', () => {
+        if (busy) stopQuery();
+        thread.innerHTML = '';
+        $('welcome').style.display = '';
+        $('starters').style.display = '';
+        aboutOpen(false);
+        sidebarOpen(false);
+        input.focus();
+    });
+
+    // ---------- init ----------
+    renderStats();
+    renderHistory();
+    autosize();
+    updateSendState();
+    input.focus();
+
+    // ---------- knowledge-base health check ----------
+    // Surface an empty knowledge base immediately instead of letting every
+    // query fail with a confusing message. /health exposes kb_loaded.
+    (async function checkKbHealth() {
+        try {
+            const resp = await fetch('/health');
+            if (!resp.ok) return;
+            const health = await resp.json();
+            if (health && health.kb_loaded === false) {
+                $('kbBanner').style.display = 'flex';
+            }
+        } catch (_) { /* health endpoint unreachable — stay quiet */ }
+    })();
+})();
+</script>
+</body>
+</html>
